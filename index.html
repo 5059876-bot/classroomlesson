@@ -1,58 +1,53 @@
-  <!-- Ultimate Game Stash file-->
-  <!-- For the regularly updating doc go to https://docs.google.com/document/d/1_FmH3BlSBQI7FGgAQL59-ZPe8eCxs35wel6JUyVaG8Q/ -->
-<html>
-  <head>
+<!DOCTYPE html>
+
+
+<!-- Ultimate Game Stash file--> 
+<!-- For the regularly updating doc go to https://docs.google.com/document/d/1_FmH3BlSBQI7FGgAQL59-ZPe8eCxs35wel6JUyVaG8Q/ -->
+
+
+  <head> 
     <script>
       window.gameconfig = {
-        name: "JoJo's Bizarre Adventure",
-        romName: "jojoba.zip", 
-        url: "https://cdn.jsdelivr.net/gh/Ray52511/Emujsgames@main/jojoba/jojoba.zip",
-        core: "arcade",
+        name: "Jojo's Bizarre Adventure",
+        url: "https://cdn.jsdelivr.net/gh/ap-math-class/exams@main/psx/jojobo/Jojo's%20Bizarre%20Adventure.iso",
+        core: "psx",
         min: 1,
         max: 4,
       };
     </script>
-
     <script>
-      async function mergeFiles(fileParts, onProgress) {
-        const buffers = [];
-
-        for (let index = 0; index < fileParts.length; index++) {
-          const response = await fetch(fileParts[index]);
-
-          if (!response.ok) {
-            throw new Error(
-              `Failed to download ${fileParts[index]}: ` +
-                `${response.status} ${response.statusText}`,
-            );
+      function mergeFiles(fileParts, cb) {
+        return new Promise((resolve, reject) => {
+          let buffers = [];
+          function fetchPart(index) {
+            if (index >= fileParts.length) {
+              let mergedBlob = new Blob(buffers);
+              let mergedFileUrl = URL.createObjectURL(mergedBlob);
+              resolve(mergedFileUrl);
+              return;
+            }
+            fetch(fileParts[index])
+              .then((response) => response.arrayBuffer())
+              .then((data) => {
+                buffers.push(data);
+                fetchPart(index + 1);
+              })
+              .catch(reject);
+            cb(index);
           }
-          buffers.push(await response.arrayBuffer());
-          onProgress(index + 1);
-        }
-
-        const mergedBlob = new Blob(buffers, {
-          type: "application/zip",
+          fetchPart(0);
         });
-        return new File(
-          [mergedBlob],
-          window.gameconfig.romName,
-          {
-            type: "application/zip",
-          },
-        );
       }
-
       function getParts(file, start, end) {
-        const parts = [];
-
+        let parts = [];
         for (let i = start; i <= end; i++) {
-          parts.push(`${file}.part${i}`);
+          let padded = String(i).padStart((end+"").length, '0');
+          parts.push(file + ".part" + padded);
         }
-
         return parts;
       }
+getParts("asd.js", 0, 100)
     </script>
-
     <style>
       body,
       html {
@@ -67,13 +62,11 @@
         color: white;
         font-family: Arial, sans-serif;
       }
-
       #game-container {
         text-align: center;
         width: 100%;
         height: 100%;
       }
-
       #loading-progress {
         font-size: 18px;
         margin-top: 20px;
@@ -84,72 +77,51 @@
       }
     </style>
   </head>
-
   <body>
     <div id="game-container">
       <div id="game"></div>
       <div id="loading-progress">Loading: 0/0</div>
       <div id="first-time">First-time loading may take longer...</div>
     </div>
-
     <script>
-      const parts = getParts(
+      var parts = getParts(
         window.gameconfig.url,
         window.gameconfig.min,
-        window.gameconfig.max,
+        window.gameconfig.max
       );
-
-      const totalParts = parts.length;
+      var totalParts = parts.length;
 
       function updateLoadingProgress(loaded) {
-        const progressElement =
-          document.getElementById("loading-progress");
-
-        progressElement.textContent =
-          `Loading: ${loaded}/${totalParts}`;
+        const progressElement = document.getElementById("loading-progress");
+        if (loaded === 0) {
+          progressElement.textContent = "Loading: 0/0";
+        } else {
+          progressElement.textContent = `Loading: ${loaded}/${totalParts}`;
+        }
       }
 
-      updateLoadingProgress(0);
-
-      mergeFiles(parts, updateLoadingProgress)
-        .then((gameFile) => {
+      Promise.all([mergeFiles(parts, updateLoadingProgress)])
+        .then(([gameUrl]) => {
           document.getElementById("loading-progress").remove();
           document.getElementById("first-time").remove();
-
-          window.EJS_player = "#game";
-          window.EJS_core = window.gameconfig.core;
-          window.EJS_gameName = window.gameconfig.name;
-          window.EJS_color = "#0064ff";
-          window.EJS_startOnLoaded = true;
-          window.EJS_pathtodata =
-            "https://cdn.jsdelivr.net/gh/bubblfan/emu@master/";
-
-          // Pass the named File—not an unnamed blob URL.
-          window.EJS_gameUrl = gameFile;
-
-          window.EJS_defaultOptions = {
-            vsync: "disabled",
-          };
-
+          EJS_player = "#game";
+          EJS_core = window.gameconfig.core;
+          EJS_gameName = window.gameconfig.name;
+          EJS_color = "#0064ff";
+          EJS_startOnLoaded = true;
+          EJS_pathtodata = "https://cdn.jsdelivr.net/gh/bubblfan/emu@master/";
+          EJS_gameUrl = gameUrl;
+          EJS_biosUrl = "https://cdn.jsdelivr.net/gh/Abdess/retroarch_system@5f96368f6dbad5851cdb16a5041fefec4bdcd305/Sony%20-%20PlayStation/scph5501.bin";
           const script = document.createElement("script");
           script.src =
             "https://cdn.jsdelivr.net/gh/bubblfan/emu@master/loader.js";
-
-          script.onerror = () => {
-            console.error("Failed to load EmulatorJS loader.js");
-          };
-
           document.body.appendChild(script);
         })
         .catch((error) => {
           console.error(error);
-
-          const progressElement =
-            document.getElementById("loading-progress");
-
-          progressElement.textContent =
-            `Error loading game: ${error.message}`;
+          document.getElementById("loading-progress").textContent =
+            "Error loading game.";
         });
     </script>
   </body>
-</html>
+</html> 
